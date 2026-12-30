@@ -1,0 +1,1376 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Formador de equipos</title>
+  <style>
+    :root { --grass-light: #2e7d32; --grass-dark: #276b2b; --line-color: rgba(255, 255, 255, 0.6); }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: auto; padding: 10px; background: #eceff1; }
+    .card { background: white; padding: 15px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); margin-bottom: 20px; }
+    
+    .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+    #counter { font-weight: bold; background: #1976d2; color: white; padding: 6px 14px; border-radius: 20px; font-size: 0.85em; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+
+    /* Lista 2 Columnas */
+    #player-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .list-item { padding: 10px; border: 1px solid #e0e0e0; display: flex; align-items: center; font-size: 0.85em; background: #fff; border-radius: 6px; }
+    .list-item input { margin-right: 10px; transform: scale(1.2); }
+
+    /* CAMPO PROFESIONAL */
+    .field { 
+      background: repeating-linear-gradient(var(--grass-light), var(--grass-light) 40px, var(--grass-dark) 40px, var(--grass-dark) 80px);
+      border: 4px solid white; min-height: 650px; display: flex; flex-direction: column; border-radius: 12px; position: relative; overflow: hidden;
+    }
+    .field::before { content: ''; position: absolute; top: 50%; left: 0; width: 100%; height: 2px; background: var(--line-color); }
+    .field::after { content: ''; position: absolute; top: 50%; left: 50%; width: 100px; height: 100px; border: 2px solid var(--line-color); border-radius: 50%; transform: translate(-50%, -50%); }
+
+    .half { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; padding: 20px 0; z-index: 1; }
+    .team-label { color: white; font-size: 26px; font-weight: 900; letter-spacing: 2px; text-shadow: 2px 2px 4px rgba(0,0,0,0.6); margin-bottom: 10px; }
+
+    .player-badge {
+      display: flex; align-items: center; background: rgba(255,255,255,0.95);
+      padding: 4px 8px; border-radius: 4px; width: 170px; box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+    }
+    .pos-tag { font-size: 0.65em; font-weight: bold; background: #333; color: white; padding: 2px 4px; border-radius: 3px; margin-right: 8px; min-width: 25px; text-align: center; }
+    .gk-icon { font-size: 0.85em; margin-left: 6px; }
+    .player-badge.goalkeeper { margin-top: 10px; margin-bottom: 10px; border-top: 1px solid rgba(0,0,0,0.08); }
+    .player-name { font-size: 0.9em; font-weight: bold; color: #222; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* Banner equipos activos */
+    #active-teams-banner {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #e8f5e9; border: 1px solid #a5d6a7; border-radius: 8px;
+      padding: 10px 14px; margin-bottom: 12px;
+    }
+    #active-teams-banner span { font-size: 0.85em; color: #2e7d32; font-weight: bold; }
+    #active-teams-banner button { background: #2e7d32; color: white; border: none; border-radius: 6px; padding: 7px 14px; font-weight: bold; cursor: pointer; font-size: 0.85em; }
+
+    /* UI */
+    .hidden { display: none; }
+    .btn { padding: 12px; cursor: pointer; border: none; border-radius: 6px; font-weight: bold; transition: 0.3s; }
+    .btn-add { background: #4caf50; color: white; font-size: 20px; padding: 8px 16px; }
+    .btn-main { background: #1976d2; color: white; width: 100%; }
+    .btn-back { background: #546e7a; color: white; width: 100%; margin-top: 10px; }
+    .btn-reset { background: #d32f2f; color: white; }
+    
+    /* DB Editor */
+    .db-item { border-bottom: 1px solid #eee; padding: 12px 0; }
+    .db-row { display: flex; justify-content: space-between; align-items: center; }
+
+    /* Historial */
+    .hist-entry { border: 1px solid #e0e0e0; border-radius: 8px; padding: 12px; margin-bottom: 12px; background: #fafafa; }
+    .hist-date { font-size: 0.78em; color: #888; margin-bottom: 8px; }
+    .hist-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .hist-team h5 { margin: 0 0 4px 0; font-size: 0.8em; text-transform: uppercase; letter-spacing: 1px; color: #555; }
+    .hist-player { font-size: 0.78em; padding: 2px 0; border-bottom: 1px solid #eee; }
+    .hist-empty { color: #aaa; font-size: 0.85em; text-align: center; padding: 20px 0; }
+
+    /* Barra de navegación de pestañas */
+    .tab-bar { display: flex; border-bottom: 2px solid #e0e0e0; margin-bottom: 15px; }
+    .tab-btn { flex: 1; padding: 10px; border: none; background: none; font-weight: bold; font-size: 0.85em; cursor: pointer; color: #888; border-bottom: 3px solid transparent; margin-bottom: -2px; transition: 0.2s; }
+    .tab-btn.active { color: #1976d2; border-bottom-color: #1976d2; }
+
+    /* Botones archivo */
+    .file-btn { display: flex; align-items: center; gap: 6px; padding: 9px 14px; border: none; border-radius: 6px; font-weight: bold; font-size: 0.82em; cursor: pointer; }
+    .file-btn-save { background: #1976d2; color: white; }
+    .file-btn-load { background: #546e7a; color: white; }
+
+    /* Selección de hora en convocatoria */
+    .list-item.slot1 { background: #e8f5e9; border-color: #66bb6a; }
+    .list-item.slot2 { background: #fffde7; border-color: #ffd54f; }
+    .list-item.slot3 { background: #e3f2fd; border-color: #42a5f5; }
+    .slot-badge { margin-left: auto; font-weight: 900; font-size: 1em; min-width: 18px; text-align: center; white-space: nowrap; }
+    .slot1 .slot-badge { color: #2e7d32; }
+    .slot2 .slot-badge { color: #f57f17; }
+    .slot3 .slot-badge { color: #1565c0; }
+
+    /* Historial: etiqueta hora */
+    .hist-slot-label { font-size: 0.72em; font-weight: bold; text-transform: uppercase; letter-spacing: 1px;
+      padding: 2px 7px; border-radius: 10px; margin-bottom: 6px; display: inline-block; }
+    .hist-slot-label.s1 { background: #e8f5e9; color: #2e7d32; }
+    .hist-slot-label.s2 { background: #fffde7; color: #f57f17; }
+    .hist-load-btn { margin-top: 8px; width: 100%; padding: 7px; border: none; border-radius: 6px;
+      background: #1976d2; color: white; font-weight: bold; font-size: 0.8em; cursor: pointer; }
+
+    /* Campo: etiqueta hora */
+    .field-slot-label { color: white; font-size: 0.75em; font-weight: bold; letter-spacing: 1px;
+      background: rgba(0,0,0,0.35); padding: 3px 10px; border-radius: 10px; margin-bottom: 4px; }
+
+    /* Layout responsivo y Listas ordenadas */
+    .app-shell { display: block; }
+    .app-main { width: 100%; }
+    .order-section { border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; border: 1px solid rgba(0,0,0,0.06); }
+    .order-section:last-child { margin-bottom: 0; }
+    .order-section.s1 { background: #f1f8e9; border-left: 4px solid #66bb6a; }
+    .order-section.s2 { background: #fffde7; border-left: 4px solid #ffd54f; }
+    .order-section.s3 { background: #e3f2fd; border-left: 4px solid #42a5f5; }
+    .order-section-title { display: flex; justify-content: space-between; align-items: center; font-weight: bold; font-size: 0.92em; margin-bottom: 6px; }
+    .order-section.s1 .order-section-title { color: #2e7d32; }
+    .order-section.s2 .order-section-title { color: #f57f17; }
+    .order-section.s3 .order-section-title { color: #1565c0; }
+    .order-count { font-size: 0.8em; background: rgba(0,0,0,0.08); padding: 1px 8px; border-radius: 10px; color: #333; }
+    .order-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 0.88em; padding: 6px 8px; margin-bottom: 4px; color: #222;
+      background: rgba(255,255,255,0.82); border: 1px solid rgba(0,0,0,0.08);
+      border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+      transition: background 0.15s, opacity 0.15s, border-color 0.15s;
+    }
+    .order-item:last-child { margin-bottom: 0; }
+    .order-item-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .order-both-tag {
+      font-size: 0.68em; font-weight: bold; background: #e3f2fd; color: #1565c0;
+      border: 1px solid #90caf9; padding: 1px 5px; border-radius: 8px;
+      flex-shrink: 0; white-space: nowrap;
+    }
+    .order-item.is-dragging-source { opacity: 0.35; border: 1px dashed #1976d2; background: #e3f2fd; }
+    .order-section.is-drop-target { outline: 2px dashed rgba(25,118,210,0.65); outline-offset: -2px; }
+    .order-items-list { display: flex; flex-direction: column; }
+    .drag-handle {
+      width: 30px; height: 24px; flex-shrink: 0;
+      display: inline-flex; flex-direction: column; justify-content: center; align-items: center; gap: 3px;
+      border-radius: 5px; cursor: grab; touch-action: none;
+      user-select: none; -webkit-user-select: none;
+      background: linear-gradient(180deg, #ffffff 0%, #e8edf2 100%);
+      border: 1px solid rgba(0,0,0,0.14);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.1), inset 0 1px 0 rgba(255,255,255,0.95);
+    }
+    .drag-handle:hover {
+      background: linear-gradient(180deg, #f5f9ff 0%, #dce7f3 100%);
+      border-color: rgba(25,118,210,0.45);
+    }
+    .drag-handle:active {
+      cursor: grabbing;
+      background: #e3f2fd;
+      border-color: #1976d2;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.14);
+    }
+    .drag-handle span {
+      display: block; width: 14px; height: 2px; border-radius: 2px;
+      background: #607d8b; box-shadow: 0 1px 0 rgba(255,255,255,0.95);
+      pointer-events: none;
+    }
+    .order-drag-ghost {
+      position: fixed; z-index: 9999; pointer-events: none; margin: 0;
+      background: #ffffff; border: 1.5px solid #1976d2; border-radius: 6px;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.22); opacity: 0.96;
+      transform: scale(1.02); box-sizing: border-box;
+    }
+    .order-drop-indicator {
+      height: 3px; background: #1976d2; border-radius: 2px; margin: 2px 0;
+      box-shadow: 0 0 4px rgba(25,118,210,0.45); pointer-events: none;
+    }
+    .order-empty { font-size: 0.82em; color: #888; font-style: italic; padding: 2px 0; }
+    .order-hint { font-size: 0.74em; color: #607d8b; margin: 0 0 8px 0; }
+    .order-origin-badge { font-size: 0.72em; background: #e0f2f1; color: #00695c; padding: 2px 8px; border-radius: 10px; font-weight: bold; }
+    .hist-orders { margin-top: 8px; font-size: 0.8em; }
+    .hist-orders summary { cursor: pointer; color: #0288d1; font-weight: bold; padding: 3px 0; }
+    .hist-orders-body { margin-top: 6px; }
+
+    @media (min-width: 960px) {
+      body { max-width: 1020px; }
+      .app-shell { display: flex; gap: 20px; align-items: flex-start; justify-content: center; }
+      .app-main { flex: 1; max-width: 600px; min-width: 0; }
+      #order-sidebar { width: 320px; flex-shrink: 0; position: sticky; top: 12px; }
+      .mobile-only-order-btn { display: none !important; }
+    }
+    @media (max-width: 959px) {
+      #order-sidebar { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="app-shell">
+<div class="app-main">
+
+<div id="main-screen">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+    <h1 style="margin:0;">Formador de equipos</h1>
+    <div style="display:flex; gap:6px;">
+      <button class="file-btn file-btn-save" onclick="saveFile()">💾 Guardar</button>
+      <button class="file-btn file-btn-load" onclick="document.getElementById('fileInput').click()">📂 Abrir</button>
+      <input type="file" id="fileInput" accept=".json" class="hidden" onchange="loadFile(event)">
+    </div>
+  </div>
+  <div class="card">
+    <div class="header-row">
+      <button id="openFormBtn" class="btn btn-add" onclick="openForm()">+</button>
+      <div id="counter">1ª: 0 &nbsp;|&nbsp; 2ª: 0</div>
+      <button class="btn btn-main" style="width:auto" onclick="openDbEditor()">✏️ BD</button>
+    </div>
+
+    <!-- Banner equipos activos -->
+    <div id="active-teams-banner" class="hidden">
+      <span>⚽ Equipos formados</span>
+      <button onclick="showField()">Ver equipos →</button>
+    </div>
+    
+    <div id="add-form" class="hidden">
+      <h3>Nuevo Jugador</h3>
+      <input type="text" id="name" placeholder="Nombre completo" style="width:95%; padding:10px; border-radius:6px; border:1px solid #ccc;"><br><br>
+      <div style="display:flex; gap:5px;">
+        <select id="p1" style="flex:1; padding:8px;"></select>
+        <select id="p2" style="flex:1; padding:8px;"></select>
+        <select id="p3" style="flex:1; padding:8px;"></select>
+      </div><br>
+      <div style="display:flex; gap:10px; margin-bottom:12px;">
+        <div style="flex:1;">
+          <label style="font-size:0.8em; font-weight:bold; color:#444; display:block; margin-bottom:4px;">Rendimiento (1-9)</label>
+          <input type="number" id="rendimiento" placeholder="1-9" min="1" max="9" style="width:100%; padding:9px; border-radius:6px; border:1px solid #ccc; box-sizing:border-box;">
+        </div>
+        <div style="flex:1;">
+          <label style="font-size:0.8em; font-weight:bold; color:#444; display:block; margin-bottom:4px;">Control de balón</label>
+          <select id="control" style="width:100%; padding:9px; border-radius:6px; border:1px solid #ccc; box-sizing:border-box; background:white;">
+            <option value="bajo">Bajo</option>
+            <option value="medio" selected>Medio</option>
+            <option value="alto">Alto</option>
+          </select>
+        </div>
+      </div>
+      <label style="display:flex; align-items:center; gap:8px; font-size:0.9em; cursor:pointer;">
+        <input type="checkbox" id="isKid" style="transform:scale(1.3);"> 👦 Niño
+      </label>
+      <div style="display:flex; gap:10px; margin-top:10px;">
+        <button class="btn btn-add" style="flex:1" onclick="saveNewPlayer()">Guardar</button>
+        <button class="btn btn-reset" style="flex:1" onclick="closeForm()">Cancelar</button>
+      </div>
+      <hr>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+      <h3 style="margin:0;">Convocatoria</h3>
+      <button id="openOrderListBtn" class="btn mobile-only-order-btn" style="background:#0288d1; color:white; padding:7px 12px; font-size:0.8em;" onclick="openOrderList('main-screen')">📋 Listas ordenadas</button>
+    </div>
+    <div id="player-list"></div>
+    <div style="margin-top:20px;">
+      <button id="splitBtn" class="btn btn-main hidden" onclick="splitTeams()">⚽ REPARTIR EQUIPOS</button>
+      <button id="resetBtn" class="btn btn-reset hidden" onclick="resetTeams()">Resetear</button>
+    </div>
+  </div>
+</div>
+
+<div id="field-screen" class="hidden">
+  <div class="card">
+    <!-- Campo 1ª hora -->
+    <div class="field" id="mainField">
+      <div class="half" id="teamWhiteField"></div>
+      <div class="half" id="teamPetosField"></div>
+    </div>
+    <!-- Campo 2ª hora (se muestra solo si hay jugadores) -->
+    <div class="field hidden" id="mainField2" style="margin-top:16px;">
+      <div class="half" id="teamWhiteField2"></div>
+      <div class="half" id="teamPetosField2"></div>
+    </div>
+    <div style="display:flex; gap:10px; margin-top:10px;">
+      <button class="btn btn-back" style="flex:1; margin-top:0;" onclick="goBackToSelection()">⬅ Volver</button>
+      <button id="toggleStatsBtn" class="btn btn-main" style="flex:1; background:#455a64;" onclick="toggleStats()">Mostrar estadísticas</button>
+    </div>
+    <div style="display:flex; gap:10px; margin-top:10px;">
+        <button class="btn btn-main" style="flex:1; background:#ffa000" onclick="openManualEditor()">Mover Manual</button>
+        <button class="btn btn-main" style="flex:1; background:#7b1fa2" onclick="openHistory()">📋 Historial</button>
+        <button class="btn btn-reset" style="flex:1" onclick="resetTeams()">Borrar Todo</button>
+    </div>
+    <button class="btn btn-main mobile-only-order-btn" style="margin-top:10px; background:#0288d1;" onclick="openOrderList('field-screen')">📋 Listas ordenadas</button>
+  </div>
+</div>
+
+<div id="manual-editor" class="hidden card">
+  <h2>Ajuste Manual</h2>
+  <div id="manualEdit1">
+    <h4 id="manualEditTitle1" style="margin: 0 0 8px 0; color: #555;">1ª Hora</h4>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+      <div><h4>Blanco</h4><div id="editWhite"></div></div>
+      <div><h4>Petos</h4><div id="editPetos"></div></div>
+    </div>
+  </div>
+  <div id="manualEdit2" class="hidden" style="margin-top:15px; border-top:1px solid #eee; padding-top:10px;">
+    <h4 style="margin: 0 0 8px 0; color: #555;">2ª Hora</h4>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+      <div><h4>Blanco</h4><div id="editWhite2"></div></div>
+      <div><h4>Petos</h4><div id="editPetos2"></div></div>
+    </div>
+  </div>
+  <button class="btn btn-main" style="margin-top:15px;" onclick="saveManualEdit()">Aplicar</button>
+</div>
+
+<div id="history-screen" class="hidden card">
+  <div style="display:flex; justify-content:space-between; align-items:center;">
+    <h2>Historial</h2>
+    <button class="btn btn-back" style="width:auto; margin:0" onclick="closeHistory()">Cerrar</button>
+  </div>
+  <div id="history-list"></div>
+</div>
+
+<div id="db-editor" class="hidden card">
+  <div style="display:flex; justify-content:space-between; align-items:center;">
+    <h2>Base de Datos</h2>
+    <button class="btn btn-back" style="width:auto; margin:0" onclick="closeDbEditor()">Cerrar</button>
+  </div>
+  <div id="db-list"></div>
+</div>
+
+<div id="order-list-screen" class="hidden card">
+  <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
+    <h2 style="margin:0;">Listas ordenadas</h2>
+    <button id="closeOrderListBtn" class="btn btn-back" style="width:auto; margin:0; padding:8px 14px;" onclick="closeOrderList()">⬅ Volver al menú</button>
+  </div>
+  <div id="order-origin-note-mobile" class="hidden" style="margin-bottom:10px;"><span class="order-origin-badge">Cargadas del historial</span></div>
+  <p class="order-hint">Arrastra el relieve derecho para cambiar el orden o mover entre horas.</p>
+  <div id="order-list-mobile-content"></div>
+</div>
+
+</div><!-- /.app-main -->
+
+<aside id="order-sidebar" class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+    <h3 style="margin:0;">📋 Listas ordenadas</h3>
+    <span id="order-origin-note-desktop" class="order-origin-badge hidden">Historial</span>
+  </div>
+  <p class="order-hint">Arrastra el relieve derecho para reordenar o mover entre horas.</p>
+  <div id="order-list-sidebar-content"></div>
+</aside>
+</div><!-- /.app-shell -->
+
+<script>
+let db = JSON.parse(localStorage.getItem('players') || '[]');
+// Migración automática para compatibilidad con datos existentes
+db.forEach(p => {
+  if (p.rendimiento === undefined) p.rendimiento = p.points || 5;
+  if (p.control === undefined) p.control = 'medio';
+  p.points = p.rendimiento;
+});
+let history = JSON.parse(localStorage.getItem('teamHistory') || '[]');
+// slotMap: id → 1 (primera hora) | 2 (segunda hora) | 3 (ambas horas)
+let slotMap = {};
+// selectionOrder: orden exacto en que se marcaron los jugadores por categoría
+let selectionOrder = { 1: [], 2: [], 3: [] };
+// Si se cargaron listas desde el historial, se conservan los nombres originales hasta que el usuario modifique la selección
+let loadedHistoryLists = null;
+let orderListReturnScreen = 'main-screen';
+let showStats = false;
+let teamWhite = [], teamPetos = [];
+let teamWhite2 = [], teamPetos2 = [];
+// selectedIds como computed de slotMap para compatibilidad
+const selectedIds = { has: id => id in slotMap, add: ()=>{}, delete: ()=>{}, get size() { return Object.keys(slotMap).length; }, clear: () => { slotMap = {}; selectionOrder = { 1: [], 2: [], 3: [] }; loadedHistoryLists = null; } };
+
+function escapeHtml(str) {
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function removeFromSelectionOrder(id) {
+  [1, 2, 3].forEach(k => {
+    const idx = selectionOrder[k].indexOf(id);
+    if (idx !== -1) selectionOrder[k].splice(idx, 1);
+  });
+}
+
+function getCurrentOrderedLists() {
+  if (loadedHistoryLists) {
+    return {
+      hora1: [...(loadedHistoryLists.hora1 || [])],
+      hora2: [...(loadedHistoryLists.hora2 || [])],
+      ambas: [...(loadedHistoryLists.ambas || [])]
+    };
+  }
+  const getNames = ids => ids
+    .map(id => db.find(p => p.id === id))
+    .filter(Boolean)
+    .map(p => p.name);
+  return {
+    hora1: getNames(selectionOrder[1]),
+    hora2: getNames(selectionOrder[2]),
+    ambas: getNames(selectionOrder[3])
+  };
+}
+
+function normalizeOrderedLists(lists) {
+  const h1 = [...((lists && lists.hora1) || [])];
+  const h2 = [...((lists && lists.hora2) || [])];
+  const ha = [...((lists && lists.ambas) || [])];
+  const hasName = (arr, name) => {
+    const t = String(name).trim().toLowerCase();
+    return arr.some(n => String(n).trim().toLowerCase() === t);
+  };
+  ha.forEach(name => {
+    if (!hasName(h1, name)) h1.push(name);
+    if (!hasName(h2, name)) h2.push(name);
+  });
+  return { hora1: h1, hora2: h2, ambas: ha };
+}
+
+function syncSelectionFromHistoryLists() {
+  slotMap = {};
+  selectionOrder = { 1: [], 2: [], 3: [] };
+  if (!loadedHistoryLists) return;
+  loadedHistoryLists = normalizeOrderedLists(loadedHistoryLists);
+  const findByName = name => {
+    const target = String(name).trim().toLowerCase();
+    return db.find(p => p.name.trim().toLowerCase() === target);
+  };
+  const pushUnique = (arr, id) => { if (!arr.includes(id)) arr.push(id); };
+  loadedHistoryLists.hora1.forEach(name => {
+    const found = findByName(name);
+    if (found) {
+      pushUnique(selectionOrder[1], found.id);
+      if (!(found.id in slotMap)) slotMap[found.id] = 1;
+    }
+  });
+  loadedHistoryLists.hora2.forEach(name => {
+    const found = findByName(name);
+    if (found) {
+      pushUnique(selectionOrder[2], found.id);
+      if (!(found.id in slotMap)) slotMap[found.id] = 2;
+    }
+  });
+  loadedHistoryLists.ambas.forEach(name => {
+    const found = findByName(name);
+    if (found) {
+      pushUnique(selectionOrder[1], found.id);
+      pushUnique(selectionOrder[2], found.id);
+      pushUnique(selectionOrder[3], found.id);
+      slotMap[found.id] = 3;
+    }
+  });
+}
+
+function pruneSelectionOrder() {
+  const validIds = new Set(db.map(p => p.id));
+  [1, 2, 3].forEach(k => {
+    selectionOrder[k] = selectionOrder[k].filter(id => validIds.has(id));
+  });
+}
+
+function applyCrossListMove(lists, fromSlot, fromIndex, toSlot, toIndex, isEqual) {
+  const srcArr = lists[fromSlot];
+  const dstArr = lists[toSlot];
+  if (!Array.isArray(srcArr) || !Array.isArray(dstArr)) return { moved: false };
+  if (fromIndex < 0 || fromIndex >= srcArr.length) return { moved: false };
+
+  const item = srcArr[fromIndex];
+
+  if (fromSlot === toSlot) {
+    let insertIdx = toIndex;
+    if (fromIndex < insertIdx) insertIdx -= 1;
+    insertIdx = Math.max(0, Math.min(insertIdx, dstArr.length - 1));
+    if (insertIdx === fromIndex) return { moved: false };
+    srcArr.splice(fromIndex, 1);
+    dstArr.splice(insertIdx, 0, item);
+    return { moved: true, item };
+  }
+
+  if (toSlot === 3) {
+    // Mover a Ambas Horas: debe quedar en las 3 listas sin duplicados
+    const existingIdx = lists[3].findIndex(v => isEqual(v, item));
+    let insertIdx = toIndex;
+    if (existingIdx !== -1) {
+      if (existingIdx < insertIdx) insertIdx -= 1;
+      lists[3].splice(existingIdx, 1);
+    }
+    insertIdx = Math.max(0, Math.min(insertIdx, lists[3].length));
+    lists[3].splice(insertIdx, 0, item);
+    if (!lists[1].some(v => isEqual(v, item))) lists[1].push(item);
+    if (!lists[2].some(v => isEqual(v, item))) lists[2].push(item);
+    return { moved: true, item };
+  }
+
+  // Mover a 1ª o 2ª Hora solamente: quitar de las otras listas y evitar duplicados en destino
+  let insertIdx = toIndex;
+  const existingDstIdx = lists[toSlot].findIndex(v => isEqual(v, item));
+  if (existingDstIdx !== -1 && existingDstIdx < insertIdx) insertIdx -= 1;
+  [1, 2, 3].forEach(slot => {
+    for (let i = lists[slot].length - 1; i >= 0; i--) {
+      if (isEqual(lists[slot][i], item)) lists[slot].splice(i, 1);
+    }
+  });
+  insertIdx = Math.max(0, Math.min(insertIdx, lists[toSlot].length));
+  lists[toSlot].splice(insertIdx, 0, item);
+  return { moved: true, item };
+}
+
+function moveOrderItem(fromSlot, fromIndex, toSlot, toIndex) {
+  if (![1, 2, 3].includes(fromSlot) || ![1, 2, 3].includes(toSlot)) return false;
+  if (loadedHistoryLists) {
+    const lists = { 1: loadedHistoryLists.hora1, 2: loadedHistoryLists.hora2, 3: loadedHistoryLists.ambas };
+    const eqName = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+    const res = applyCrossListMove(lists, fromSlot, fromIndex, toSlot, toIndex, eqName);
+    if (!res.moved) return false;
+    syncSelectionFromHistoryLists();
+    renderPlayers();
+    return true;
+  }
+
+  pruneSelectionOrder();
+  const res = applyCrossListMove(selectionOrder, fromSlot, fromIndex, toSlot, toIndex, (a, b) => a === b);
+  if (!res.moved) return false;
+  if (fromSlot !== toSlot) slotMap[res.item] = toSlot;
+  renderPlayers();
+  return true;
+}
+
+function buildOrderedListsHtml(lists, interactive) {
+  const ambasSet = new Set((lists.ambas || []).map(n => String(n).trim().toLowerCase()));
+  const renderSection = (title, items, cls, slotNum) => {
+    const body = items.length > 0
+      ? items.map((name, idx) => {
+          const isBoth = (slotNum === 1 || slotNum === 2) && ambasSet.has(String(name).trim().toLowerCase());
+          const bothTag = isBoth ? '<span class="order-both-tag" title="Ambas horas">1+2</span>' : '';
+          const handleHtml = interactive
+            ? `<span class="drag-handle" aria-label="Arrastrar ${escapeHtml(name)}" title="Arrastrar para reordenar o mover de hora"><span></span><span></span><span></span></span>`
+            : '';
+          const attrs = interactive ? ` data-slot="${slotNum}" data-index="${idx}"` : '';
+          return `<div class="order-item"${attrs}><span class="order-item-text">${idx + 1}- ${escapeHtml(name)}</span>${bothTag}${handleHtml}</div>`;
+        }).join('')
+      : `<div class="order-empty">Sin jugadores</div>`;
+    return `
+      <div class="order-section ${cls}" data-slot="${slotNum}">
+        <div class="order-section-title">
+          <span>${title}</span>
+          <span class="order-count">${items.length}</span>
+        </div>
+        <div class="order-items-list">${body}</div>
+      </div>
+    `;
+  };
+  return (
+    renderSection('1ª Hora:', lists.hora1 || [], 's1', 1) +
+    renderSection('2ª Hora:', lists.hora2 || [], 's2', 2) +
+    renderSection('Ambas Horas:', lists.ambas || [], 's3', 3)
+  );
+}
+
+function renderOrderedLists() {
+  const lists = getCurrentOrderedLists();
+  const html = buildOrderedListsHtml(lists, true);
+  const sidebarContent = document.getElementById('order-list-sidebar-content');
+  const mobileContent = document.getElementById('order-list-mobile-content');
+  if (sidebarContent) sidebarContent.innerHTML = html;
+  if (mobileContent) mobileContent.innerHTML = html;
+
+  const isHist = loadedHistoryLists !== null;
+  const noteDesktop = document.getElementById('order-origin-note-desktop');
+  const noteMobile = document.getElementById('order-origin-note-mobile');
+  if (noteDesktop) noteDesktop.classList.toggle('hidden', !isHist);
+  if (noteMobile) noteMobile.classList.toggle('hidden', !isHist);
+}
+
+// ── DRAG & DROP (MOUSE Y TÁCTIL CON POINTER EVENTS) ─────────────────────────
+let activeOrderDrag = null;
+
+function findDropTarget(container, clientY) {
+  const sections = [...container.querySelectorAll('.order-section')];
+  if (sections.length === 0) return null;
+  let targetSection = null;
+  let bestDist = Infinity;
+  for (const sec of sections) {
+    const r = sec.getBoundingClientRect();
+    if (clientY >= r.top && clientY <= r.bottom) {
+      targetSection = sec;
+      break;
+    }
+    const dist = Math.min(Math.abs(clientY - r.top), Math.abs(clientY - r.bottom));
+    if (dist < bestDist) {
+      bestDist = dist;
+      targetSection = sec;
+    }
+  }
+  const items = [...targetSection.querySelectorAll('.order-item')];
+  let toIndex = items.length;
+  for (let i = 0; i < items.length; i++) {
+    const r = items[i].getBoundingClientRect();
+    if (clientY < r.top + r.height / 2) {
+      toIndex = i;
+      break;
+    }
+  }
+  return { section: targetSection, items, toSlot: Number(targetSection.dataset.slot), toIndex };
+}
+
+function handleOrderPointerMove(e) {
+  if (!activeOrderDrag || e.pointerId !== activeOrderDrag.pointerId) return;
+  e.preventDefault();
+  const { container, ghost, offsetX, offsetY, dropIndicator } = activeOrderDrag;
+  ghost.style.left = (e.clientX - offsetX) + 'px';
+  ghost.style.top = (e.clientY - offsetY) + 'px';
+
+  // Auto-scroll suave si se acerca a los bordes de la ventana
+  if (typeof window !== 'undefined' && typeof window.scrollBy === 'function') {
+    const edge = 48;
+    if (e.clientY < edge) window.scrollBy(0, -8);
+    else if (window.innerHeight - e.clientY < edge) window.scrollBy(0, 8);
+  }
+
+  const target = findDropTarget(container, e.clientY);
+  if (!target) return;
+
+  if (activeOrderDrag.currentSection && activeOrderDrag.currentSection !== target.section) {
+    activeOrderDrag.currentSection.classList.remove('is-drop-target');
+  }
+  target.section.classList.add('is-drop-target');
+  activeOrderDrag.currentSection = target.section;
+  activeOrderDrag.toSlot = target.toSlot;
+  activeOrderDrag.toIndex = target.toIndex;
+
+  const listWrap = target.section.querySelector('.order-items-list');
+  if (listWrap) {
+    if (target.items.length === 0) {
+      listWrap.appendChild(dropIndicator);
+    } else if (target.toIndex < target.items.length) {
+      listWrap.insertBefore(dropIndicator, target.items[target.toIndex]);
+    } else {
+      listWrap.appendChild(dropIndicator);
+    }
+  }
+}
+
+function cleanupOrderDrag(shouldCommit) {
+  if (!activeOrderDrag) return;
+  const drag = activeOrderDrag;
+  activeOrderDrag = null;
+  if (typeof window !== 'undefined' && window.removeEventListener) {
+    window.removeEventListener('pointermove', handleOrderPointerMove);
+    window.removeEventListener('pointerup', handleOrderPointerUp);
+    window.removeEventListener('pointercancel', handleOrderPointerCancel);
+  }
+  if (drag.ghost && drag.ghost.parentNode) drag.ghost.parentNode.removeChild(drag.ghost);
+  if (drag.dropIndicator && drag.dropIndicator.parentNode) drag.dropIndicator.parentNode.removeChild(drag.dropIndicator);
+  if (drag.itemEl) drag.itemEl.classList.remove('is-dragging-source');
+  if (drag.currentSection) drag.currentSection.classList.remove('is-drop-target');
+  if (shouldCommit) {
+    moveOrderItem(drag.fromSlot, drag.fromIndex, drag.toSlot, drag.toIndex);
+  }
+}
+
+function handleOrderPointerUp(e) {
+  if (!activeOrderDrag || e.pointerId !== activeOrderDrag.pointerId) return;
+  cleanupOrderDrag(true);
+}
+
+function handleOrderPointerCancel(e) {
+  if (!activeOrderDrag || e.pointerId !== activeOrderDrag.pointerId) return;
+  cleanupOrderDrag(false);
+}
+
+function attachOrderDrag(containerId) {
+  const container = document.getElementById(containerId);
+  if (!container || typeof container.addEventListener !== 'function') return;
+  container.addEventListener('pointerdown', e => {
+    const handle = e.target && e.target.closest ? e.target.closest('.drag-handle') : null;
+    if (!handle) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const itemEl = handle.closest('.order-item');
+    if (!itemEl) return;
+    e.preventDefault();
+
+    if (activeOrderDrag) cleanupOrderDrag(false);
+
+    const rect = itemEl.getBoundingClientRect();
+    const ghost = itemEl.cloneNode(true);
+    ghost.classList.add('order-drag-ghost');
+    ghost.style.width = rect.width + 'px';
+    ghost.style.left = rect.left + 'px';
+    ghost.style.top = rect.top + 'px';
+    document.body.appendChild(ghost);
+
+    const dropIndicator = document.createElement('div');
+    dropIndicator.className = 'order-drop-indicator';
+
+    itemEl.classList.add('is-dragging-source');
+
+    activeOrderDrag = {
+      container,
+      pointerId: e.pointerId,
+      fromSlot: Number(itemEl.dataset.slot),
+      fromIndex: Number(itemEl.dataset.index),
+      toSlot: Number(itemEl.dataset.slot),
+      toIndex: Number(itemEl.dataset.index),
+      itemEl,
+      ghost,
+      dropIndicator,
+      offsetX: e.clientX - rect.left,
+      offsetY: e.clientY - rect.top,
+      currentSection: null
+    };
+
+    window.addEventListener('pointermove', handleOrderPointerMove, { passive: false });
+    window.addEventListener('pointerup', handleOrderPointerUp);
+    window.addEventListener('pointercancel', handleOrderPointerCancel);
+  });
+}
+
+function updateSidebarVisibility() {
+  const mainVis = !document.getElementById('main-screen').classList.contains('hidden');
+  const fieldVis = !document.getElementById('field-screen').classList.contains('hidden');
+  const sidebar = document.getElementById('order-sidebar');
+  if (sidebar) sidebar.classList.toggle('hidden', !(mainVis || fieldVis));
+}
+
+function openOrderList(fromScreen) {
+  orderListReturnScreen = fromScreen || 'main-screen';
+  document.getElementById('main-screen').classList.add('hidden');
+  document.getElementById('field-screen').classList.add('hidden');
+  document.getElementById('history-screen').classList.add('hidden');
+  document.getElementById('db-editor').classList.add('hidden');
+  document.getElementById('manual-editor').classList.add('hidden');
+  document.getElementById('order-list-screen').classList.remove('hidden');
+  const closeBtn = document.getElementById('closeOrderListBtn');
+  if (closeBtn) {
+    closeBtn.textContent = (orderListReturnScreen === 'field-screen') ? '⬅ Volver' : '⬅ Volver al menú';
+  }
+  renderOrderedLists();
+  updateSidebarVisibility();
+}
+
+function closeOrderList() {
+  document.getElementById('order-list-screen').classList.add('hidden');
+  const target = (orderListReturnScreen === 'field-screen') ? 'field-screen' : 'main-screen';
+  document.getElementById(target).classList.remove('hidden');
+  updateSidebarVisibility();
+}
+
+function toggleStats() {
+  showStats = !showStats;
+  showField();
+}
+
+// ── HISTORIAL ──────────────────────────────────────────────────────────────
+function saveToHistory(tW, tP, slot) {
+  const entry = {
+    date: new Date().toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }),
+    slot: slot || 1,
+    white: tW.map(p => ({ name: p.name, pos: p.pos[0] || '' })),
+    petos: tP.map(p => ({ name: p.name, pos: p.pos[0] || '' })),
+    orderedLists: getCurrentOrderedLists()
+  };
+  history.unshift(entry);
+  if (history.length > 5) history = history.slice(0, 5);
+  localStorage.setItem('teamHistory', JSON.stringify(history));
+}
+
+function openHistory() {
+  document.getElementById('field-screen').classList.add('hidden');
+  document.getElementById('history-screen').classList.remove('hidden');
+  renderHistory();
+  updateSidebarVisibility();
+}
+
+function closeHistory() {
+  document.getElementById('history-screen').classList.add('hidden');
+  document.getElementById('field-screen').classList.remove('hidden');
+  updateSidebarVisibility();
+}
+
+function loadFromHistory(i) {
+  const entry = history[i];
+  // Reconstruir equipos desde el historial (solo nombre y pos, sin referencia a db)
+  const makePlayer = p => ({ id: 'hist_'+p.name, name: p.name, pos: [p.pos, '', ''], points: 5, rendimiento: 5, control: 'medio', kid: false });
+  if ((entry.slot || 1) === 1) {
+    teamWhite  = entry.white.map(makePlayer);
+    teamPetos  = entry.petos.map(makePlayer);
+  } else {
+    teamWhite2 = entry.white.map(makePlayer);
+    teamPetos2 = entry.petos.map(makePlayer);
+  }
+
+  // Restaurar listas ordenadas si existen en el historial
+  if (entry.orderedLists) {
+    const h1 = Array.isArray(entry.orderedLists.hora1) ? entry.orderedLists.hora1 : [];
+    const h2 = Array.isArray(entry.orderedLists.hora2) ? entry.orderedLists.hora2 : [];
+    const ha = Array.isArray(entry.orderedLists.ambas) ? entry.orderedLists.ambas : [];
+    loadedHistoryLists = { hora1: [...h1], hora2: [...h2], ambas: [...ha] };
+    syncSelectionFromHistoryLists();
+    renderPlayers();
+  } else {
+    loadedHistoryLists = null;
+  }
+
+  closeHistory();
+  showField();
+}
+
+function renderHistory() {
+  const container = document.getElementById('history-list');
+  if (history.length === 0) {
+    container.innerHTML = '<div class="hist-empty">Aún no hay partidos registrados.</div>';
+    return;
+  }
+  container.innerHTML = history.map((entry, i) => {
+    let ordersHtml = '';
+    if (entry.orderedLists) {
+      const norm = normalizeOrderedLists(entry.orderedLists);
+      const h1 = norm.hora1;
+      const h2 = norm.hora2;
+      const ha = norm.ambas;
+      if (h1.length || h2.length || ha.length) {
+        ordersHtml = `
+          <details class="hist-orders">
+            <summary>📋 Listas ordenadas (1ª: ${h1.length} | 2ª: ${h2.length} | Ambas: ${ha.length})</summary>
+            <div class="hist-orders-body">${buildOrderedListsHtml(norm, false)}</div>
+          </details>
+        `;
+      }
+    }
+    return `
+    <div class="hist-entry">
+      <div class="hist-date">
+        📅 ${entry.date}
+        <span class="hist-slot-label s${entry.slot || 1}">${entry.slot === 2 ? '2ª hora' : '1ª hora'}</span>
+      </div>
+      <div class="hist-teams">
+        <div class="hist-team">
+          <h5>⚪ Blanco</h5>
+          ${entry.white.map(p => `<div class="hist-player">${posAbbr[p.pos] || '---'} ${escapeHtml(p.name)}</div>`).join('')}
+        </div>
+        <div class="hist-team">
+          <h5>🟡 Petos</h5>
+          ${entry.petos.map(p => `<div class="hist-player">${posAbbr[p.pos] || '---'} ${escapeHtml(p.name)}</div>`).join('')}
+        </div>
+      </div>
+      ${ordersHtml}
+      <button class="hist-load-btn" onclick="loadFromHistory(${i})">📂 Cargar estos equipos</button>
+    </div>
+  `;
+  }).join('');
+}
+
+// ── GUARDAR / CARGAR ARCHIVO ───────────────────────────────────────────────
+function saveFile() {
+  const data = { db, history };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'equipos_' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+}
+
+function loadFile(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!data.db || !Array.isArray(data.db)) throw new Error('Formato inválido');
+      db = data.db;
+      db.forEach(p => {
+        if (p.rendimiento === undefined) p.rendimiento = p.points || 5;
+        if (p.control === undefined) p.control = 'medio';
+        p.points = p.rendimiento;
+      });
+      history = Array.isArray(data.history) ? data.history : [];
+      localStorage.setItem('players', JSON.stringify(db));
+      localStorage.setItem('teamHistory', JSON.stringify(history));
+      renderPlayers();
+      alert('✅ Archivo cargado correctamente.');
+    } catch(err) {
+      alert('❌ Error al cargar el archivo: ' + err.message);
+    }
+    event.target.value = '';
+  };
+  reader.readAsText(file);
+}
+const roles = ["Portero", "Defensa", "Central", "Delantero"];
+const posPriority = { "Portero": 1, "Defensa": 2, "Central": 3, "Delantero": 4, "": 5 };
+const posAbbr = { "Portero": "POR", "Defensa": "DEF", "Central": "CEN", "Delantero": "DEL", "": "---" };
+
+function setupSelects(prefix) {
+  let html = '<option value="">---</option>';
+  roles.forEach(pos => html += `<option value="${pos}">${pos}</option>`);
+  [1,2,3].forEach(n => { if(document.getElementById(prefix+n)) document.getElementById(prefix+n).innerHTML = html; });
+}
+setupSelects('p');
+
+function openForm() { document.getElementById('add-form').classList.remove('hidden'); }
+function closeForm() { document.getElementById('add-form').classList.add('hidden'); }
+
+function saveNewPlayer() {
+  const name = document.getElementById('name').value.trim();
+  const rend = parseInt(document.getElementById('rendimiento').value);
+  const ctrl = document.getElementById('control').value;
+  if (!name || isNaN(rend) || rend < 1 || rend > 9) return alert("Por favor, introduce un nombre y un rendimiento válido del 1 al 9");
+  db.push({
+    id: crypto.randomUUID(),
+    name,
+    pos: [document.getElementById('p1').value, document.getElementById('p2').value, document.getElementById('p3').value],
+    rendimiento: rend,
+    control: ctrl,
+    points: rend,
+    kid: document.getElementById('isKid').checked
+  });
+  localStorage.setItem('players', JSON.stringify(db));
+  renderPlayers();
+  closeForm();
+}
+
+function renderPlayers() {
+  const container = document.getElementById('player-list');
+  container.innerHTML = '';
+  db.sort((a,b) => a.name.localeCompare(b.name)).forEach(p => {
+    const div = document.createElement('div');
+    const slot = slotMap[p.id] || 0;
+    const rend = p.rendimiento ?? p.points ?? 5;
+    const ctrl = p.control ?? 'medio';
+    div.className = 'list-item' + (slot === 1 ? ' slot1' : slot === 2 ? ' slot2' : slot === 3 ? ' slot3' : '');
+    div.style.cursor = 'pointer';
+    div.title = (slot === 1 ? '1ª hora' : slot === 2 ? '2ª hora' : slot === 3 ? 'Ambas horas (1ª y 2ª)' : 'Sin hora asignada') + ` | Rend: ${rend}, Ctrl: ${ctrl}`;
+    const badgeText = slot === 3 ? '1+2' : slot > 0 ? slot : '';
+    const badge = slot > 0 ? `<span class="slot-badge">${badgeText}</span>` : '<span class="slot-badge"></span>';
+    div.innerHTML = `<span style="margin-right:8px;">⚽</span><span style="flex:1;">${p.name}${p.kid ? ' 👦' : ''}</span>${badge}`;
+    div.onclick = () => {
+      loadedHistoryLists = null;
+      const cur = slotMap[p.id] || 0;
+      if (cur === 0) {
+        removeFromSelectionOrder(p.id);
+        slotMap[p.id] = 1;
+        selectionOrder[1].push(p.id);
+      } else if (cur === 1) {
+        removeFromSelectionOrder(p.id);
+        slotMap[p.id] = 2;
+        selectionOrder[2].push(p.id);
+      } else if (cur === 2) {
+        // Ambas horas: aparece representado en las 3 listas (mantiene su sitio en 2ª si ya estaba)
+        slotMap[p.id] = 3;
+        if (!selectionOrder[1].includes(p.id)) selectionOrder[1].push(p.id);
+        if (!selectionOrder[2].includes(p.id)) selectionOrder[2].push(p.id);
+        if (!selectionOrder[3].includes(p.id)) selectionOrder[3].push(p.id);
+      } else {
+        removeFromSelectionOrder(p.id);
+        delete slotMap[p.id];
+      }
+      renderPlayers();
+    };
+    container.appendChild(div);
+  });
+  updateUI();
+}
+
+function updateUI() {
+  const slot1ids = Object.keys(slotMap).filter(id => slotMap[id] === 1 || slotMap[id] === 3);
+  const slot2ids = Object.keys(slotMap).filter(id => slotMap[id] === 2 || slotMap[id] === 3);
+  document.getElementById('counter').innerHTML = `1ª: <b>${slot1ids.length}</b> &nbsp;|&nbsp; 2ª: <b>${slot2ids.length}</b>`;
+  const hasEnough = slot1ids.length >= 2 || slot2ids.length >= 2;
+  document.getElementById('splitBtn').classList.toggle('hidden', !hasEnough);
+  const hasFormedTeams = teamWhite.length > 0 || teamPetos.length > 0 || teamWhite2.length > 0 || teamPetos2.length > 0;
+  document.getElementById('active-teams-banner').classList.toggle('hidden', !hasFormedTeams);
+  document.getElementById('resetBtn').classList.toggle('hidden', !hasFormedTeams && Object.keys(slotMap).length === 0);
+  renderOrderedLists();
+}
+
+// ─── NUEVA LÓGICA DE REPARTO OPTIMIZADA ─────────────────────────────────────────
+const CTRL_VALUES = { 'bajo': 1, 'medio': 2, 'alto': 3 };
+function getRend(p) { return p.rendimiento ?? p.points ?? 5; }
+function getCtrl(p) { return CTRL_VALUES[p.control] ?? 2; }
+
+// Penalización de diferencia de Rendimiento entre dos líneas rivales (Defensa, Central, Delantero).
+// Si los equipos tienen distinto número de jugadores en esa línea, compara por promedio escalado.
+function lineRendImbalance(listW, listP) {
+  if (listW.length === 0 && listP.length === 0) return 0;
+  const sumW = listW.reduce((s, p) => s + getRend(p), 0);
+  const sumP = listP.reduce((s, p) => s + getRend(p), 0);
+  if (listW.length === listP.length) {
+    // Mismo número → comparar sumas directas
+    return Math.abs(sumW - sumP);
+  }
+  // Distinto número → comparar promedios y escalar por el tamaño del equipo menor
+  const avgW = listW.length > 0 ? sumW / listW.length : 0;
+  const avgP = listP.length > 0 ? sumP / listP.length : 0;
+  return Math.abs(avgW - avgP) * Math.max(1, Math.min(listW.length, listP.length));
+}
+
+function scoreTeams(tW, tP, isSecondMatch) {
+  let score = 0;
+
+  const gkW = tW.filter(p => p.pos[0] === 'Portero').length;
+  const gkP = tP.filter(p => p.pos[0] === 'Portero').length;
+  const totalGk = gkW + gkP;
+
+  const kidsW = tW.filter(p => p.kid).length;
+  const kidsP = tP.filter(p => p.kid).length;
+  const totalKids = kidsW + kidsP;
+
+  const rendW = tW.reduce((s, p) => s + getRend(p), 0);
+  const rendP = tP.reduce((s, p) => s + getRend(p), 0);
+
+  const ctrlW = tW.reduce((s, p) => s + getCtrl(p), 0);
+  const ctrlP = tP.reduce((s, p) => s + getCtrl(p), 0);
+
+  // 1. REPARTO DE PORTEROS (Si hay 2 o más, repartir estrictamente 1 por equipo)
+  if (totalGk >= 2) {
+    score += Math.abs(gkW - gkP) * 1500;
+  }
+
+  // 2. EXCEPCIÓN: Si un equipo tiene portero y el otro no
+  const hasGkAdvantageW = (gkW > 0 && gkP === 0);
+  const hasGkAdvantageP = (gkP > 0 && gkW === 0);
+
+  if (hasGkAdvantageW || hasGkAdvantageP) {
+    const kidsAdv = hasGkAdvantageW ? kidsW : kidsP;
+    const kidsNoAdv = hasGkAdvantageW ? kidsP : kidsW;
+    const rendAdv = hasGkAdvantageW ? rendW : rendP;
+    const rendNoAdv = hasGkAdvantageW ? rendP : rendW;
+
+    // Desventaja A: Niños (el equipo con portero debe absorber el niño extra si la cantidad total es impar)
+    if (totalKids % 2 !== 0) {
+      if (kidsAdv < kidsNoAdv) score += 900; // Desventaja injusta para el equipo sin portero
+      else if (kidsAdv > kidsNoAdv) score -= 60; // Premio: el equipo con portero asume el niño extra
+    } else {
+      score += Math.abs(kidsAdv - kidsNoAdv) * 450;
+    }
+
+    // Desventaja B: Puntuación de Rendimiento (el equipo sin portero recibe una compensación favorable de ~2 a 4 puntos)
+    const targetAdv = (kidsAdv > kidsNoAdv) ? 1.5 : 3.0;
+    const actualAdv = rendNoAdv - rendAdv;
+    score += Math.abs(actualAdv - targetAdv) * 12;
+
+    // Desventaja C: Nivel de Control
+    const ctrlAdv = hasGkAdvantageW ? ctrlW : ctrlP;
+    const ctrlNoAdv = hasGkAdvantageW ? ctrlP : ctrlW;
+    if (ctrlAdv > ctrlNoAdv) score += (ctrlAdv - ctrlNoAdv) * 18;
+    else score += Math.abs(ctrlAdv - ctrlNoAdv) * 10;
+
+  } else {
+    // Caso estándar (ambos tienen portero o ninguno lo tiene)
+    // Igualdad estricta de niños
+    score += Math.abs(kidsW - kidsP) * 600;
+    // Suma de Rendimiento similar
+    score += Math.abs(rendW - rendP) * 12;
+    // Nivel de Control similar
+    score += Math.abs(ctrlW - ctrlP) * 15;
+  }
+
+  // 3. JUGADORES FRESCOS EN EL 2º PARTIDO (Repartir equitativamente a los que no jugaron la 1ª hora)
+  if (isSecondMatch) {
+    const freshW = tW.filter(p => slotMap[p.id] === 2).length;
+    const freshP = tP.filter(p => slotMap[p.id] === 2).length;
+    score += Math.abs(freshW - freshP) * 250;
+  }
+
+  // 4. EQUILIBRIO DE LÍNEAS POR RENDIMIENTO (Defensa, Central, Delantero)
+  // Objetivo: que la defensa rival sea similar en nivel, y el ataque rival sea similar en nivel.
+  const defW = tW.filter(p => p.pos[0] === 'Defensa');
+  const defP = tP.filter(p => p.pos[0] === 'Defensa');
+  const cenW = tW.filter(p => p.pos[0] === 'Central');
+  const cenP = tP.filter(p => p.pos[0] === 'Central');
+  const atkW = tW.filter(p => p.pos[0] === 'Delantero');
+  const atkP = tP.filter(p => p.pos[0] === 'Delantero');
+
+  // A) Diferencia de Rendimiento entre defensas rivales (peso alto: es la línea más estratégica)
+  score += lineRendImbalance(defW, defP) * 18;
+  // B) Diferencia de Rendimiento entre delanteras rivales (peso alto: determina el gol)
+  score += lineRendImbalance(atkW, atkP) * 18;
+  // C) Diferencia de Rendimiento entre mediocampistas rivales (peso moderado)
+  score += lineRendImbalance(cenW, cenP) * 10;
+
+  // D) Duelo cruzado Ataque vs Defensa rival:
+  //    |(Ataque W - Defensa P) - (Ataque P - Defensa W)| → que el enfrentamiento sea justo para ambos
+  const atkSumW = atkW.reduce((s, p) => s + getRend(p), 0);
+  const atkSumP = atkP.reduce((s, p) => s + getRend(p), 0);
+  const defSumW = defW.reduce((s, p) => s + getRend(p), 0);
+  const defSumP = defP.reduce((s, p) => s + getRend(p), 0);
+  const crossMatchup = Math.abs((atkSumW - defSumP) - (atkSumP - defSumW));
+  score += crossMatchup * 10;
+
+  // 5. COBERTURA Y CANTIDAD DE POSICIONES DE CAMPO
+  const FIELD_ROLES = ["Defensa", "Central", "Delantero"];
+  FIELD_ROLES.forEach(role => {
+    const countW = tW.filter(p => p.pos[0] === role).length;
+    const countP = tP.filter(p => p.pos[0] === role).length;
+
+    // Cobertura si un equipo carece de titular en esa posición
+    if (countW === 0) {
+      const secW = tW.some(p => p.pos[1] === role);
+      const terW = tW.some(p => p.pos[2] === role);
+      if (!secW && !terW) score += 45; // Nadie puede cubrir la demarcación
+      else if (!secW) score += 25;     // Solo alguien de terciaria
+      else score += 15;                // Al menos alguien de secundaria
+    }
+    if (countP === 0) {
+      const secP = tP.some(p => p.pos[1] === role);
+      const terP = tP.some(p => p.pos[2] === role);
+      if (!secP && !terP) score += 45;
+      else if (!secP) score += 25;
+      else score += 15;
+    }
+
+    // Igualdad de cantidad de jugadores titulares por demarcación
+    score += Math.abs(countW - countP) * 18;
+  });
+
+  return score;
+}
+
+function splitTeams() {
+  const slot1players = db.filter(p => slotMap[p.id] === 1 || slotMap[p.id] === 3);
+  const slot2players = db.filter(p => slotMap[p.id] === 2 || slotMap[p.id] === 3);
+
+  function doSplit(players, isSecondMatch) {
+    if (players.length < 2) return null;
+    const n = players.length;
+    const targetW = Math.ceil(n / 2);
+    const targetP = Math.floor(n / 2);
+
+    // Separación por grupos clave para un reparto inicial perfectamente balanceado
+    const gks = players.filter(p => p.pos[0] === 'Portero');
+    const kids = players.filter(p => p.kid && p.pos[0] !== 'Portero');
+    const fresh = isSecondMatch ? players.filter(p => !p.kid && p.pos[0] !== 'Portero' && slotMap[p.id] === 2) : [];
+    const others = players.filter(p => !p.kid && p.pos[0] !== 'Portero' && (!isSecondMatch || slotMap[p.id] !== 2));
+
+    function buildInitialSplit() {
+      const tW = [], tP = [];
+      const pushAlt = (arr) => {
+        [...arr].sort(() => Math.random() - 0.5).forEach((p, idx) => {
+          (idx % 2 === 0 ? tW : tP).push(p);
+        });
+      };
+      pushAlt(gks);
+      pushAlt(kids);
+      if (fresh.length > 0) pushAlt(fresh);
+      const rem = [...others].sort(() => Math.random() - 0.5);
+      rem.forEach(p => {
+        if (tW.length < targetW) tW.push(p);
+        else tP.push(p);
+      });
+      return { tW, tP };
+    }
+
+    function swapImprove(tW, tP) {
+      const iW = Math.floor(Math.random() * tW.length);
+      const iP = Math.floor(Math.random() * tP.length);
+      const newW = [...tW]; const newP = [...tP];
+      [newW[iW], newP[iP]] = [newP[iP], newW[iW]];
+      return { tW: newW, tP: newP };
+    }
+
+    let bestScore = Infinity;
+    let bestSplit = null;
+    const RESTARTS   = 40;
+    const ITERATIONS = 350;
+
+    for (let r = 0; r < RESTARTS; r++) {
+      let { tW, tP } = buildInitialSplit();
+      let currentScore = scoreTeams(tW, tP, isSecondMatch);
+
+      for (let i = 0; i < ITERATIONS; i++) {
+        const { tW: nW, tP: nP } = swapImprove(tW, tP);
+        if (nW.length !== targetW || nP.length !== targetP) continue;
+        const ns = scoreTeams(nW, nP, isSecondMatch);
+        if (ns < currentScore) {
+          tW = nW; tP = nP; currentScore = ns;
+        }
+      }
+
+      if (currentScore < bestScore) {
+        bestScore = currentScore;
+        bestSplit = { w: tW, p: tP };
+      }
+    }
+
+    if (bestSplit) return { w: bestSplit.w, p: bestSplit.p };
+    return null;
+  }
+
+  const result1 = doSplit(slot1players, false);
+  const result2 = doSplit(slot2players, true);
+
+  if (!result1 && !result2) { alert("No hay jugadores suficientes en ninguna hora."); return; }
+
+  teamWhite  = result1 ? result1.w : [];
+  teamPetos  = result1 ? result1.p : [];
+  teamWhite2 = result2 ? result2.w : [];
+  teamPetos2 = result2 ? result2.p : [];
+
+  // Guardar en historial: cada hora como entrada separada
+  if (result1) saveToHistory(result1.w, result1.p, 1);
+  if (result2) saveToHistory(result2.w, result2.p, 2);
+
+  showField();
+}
+
+function showField() {
+  document.getElementById('main-screen').classList.add('hidden');
+  document.getElementById('manual-editor').classList.add('hidden');
+  document.getElementById('order-list-screen').classList.add('hidden');
+  document.getElementById('field-screen').classList.remove('hidden');
+
+  const statsBtn = document.getElementById('toggleStatsBtn');
+  if (statsBtn) statsBtn.textContent = showStats ? 'Ocultar estadísticas' : 'Mostrar estadísticas';
+
+  const posColor = { 'Portero': '#546e7a', 'Defensa': '#1976d2', 'Central': '#f9a825', 'Delantero': '#c62828' };
+
+  const drawHalf = (team, id, label, slotLabel) => {
+    const el = document.getElementById(id);
+    const slotTag = slotLabel ? `<div class="field-slot-label">${slotLabel}</div>` : '';
+    const totalRend = team.reduce((s, p) => s + getRend(p), 0);
+    const ctrlSum = team.reduce((s, p) => s + getCtrl(p), 0);
+    const avgCtrl = team.length ? (ctrlSum / team.length) : 2;
+    const ctrlLabel = avgCtrl >= 2.35 ? 'Alto' : avgCtrl >= 1.65 ? 'Medio' : 'Bajo';
+    const statsTag = showStats
+      ? `<div style="font-size:0.75em; color:rgba(255,255,255,0.95); background:rgba(0,0,0,0.35); padding:2px 10px; border-radius:10px; margin-bottom:6px; font-weight:bold;">Rend: ${totalRend} &nbsp;|&nbsp; Ctrl: ${ctrlLabel}</div>`
+      : '';
+    el.innerHTML = `${slotTag}<div class="team-label">${label}</div>${statsTag}`;
+    team.sort((a,b) => (posPriority[a.pos[0]]||5) - (posPriority[b.pos[0]]||5));
+    team.forEach(p => {
+      const color = posColor[p.pos[0]] || '#1976d2';
+      const isGK = p.pos[0] === 'Portero';
+      const gkStyle = showStats ? '' : ' style="margin-left:auto;"';
+      const gkIcon = isGK ? `<span class="gk-icon"${gkStyle}>🧤</span>` : '';
+      const extraClass = isGK ? ' goalkeeper' : '';
+      const rend = getRend(p);
+      const rendBadge = showStats
+        ? `<span style="font-size:0.72em; color:#666; margin-left:auto; margin-right:4px; font-weight:bold;">${rend}⭐</span>`
+        : '';
+      el.innerHTML += `<div class="player-badge${extraClass}" style="border-left: 5px solid ${color}"><span class="pos-tag">${posAbbr[p.pos[0]]||'---'}</span><span class="player-name">${escapeHtml(p.name)}</span>${rendBadge}${gkIcon}</div>`;
+    });
+  };
+
+  // Campo 1ª hora
+  const has1 = teamWhite.length > 0 || teamPetos.length > 0;
+  const has2 = teamWhite2.length > 0 || teamPetos2.length > 0;
+  const field1 = document.getElementById('mainField');
+  if (has1) {
+    field1.classList.remove('hidden');
+    const slotLabel1 = has2 ? '1ª HORA' : '';
+    drawHalf(teamWhite,  'teamWhiteField', 'BLANCO', slotLabel1);
+    drawHalf(teamPetos,  'teamPetosField', 'PETOS',  slotLabel1);
+  } else {
+    field1.classList.add('hidden');
+  }
+
+  // Campo 2ª hora
+  const field2 = document.getElementById('mainField2');
+  if (has2) {
+    field2.classList.remove('hidden');
+    drawHalf(teamWhite2, 'teamWhiteField2', 'BLANCO', '2ª HORA');
+    drawHalf(teamPetos2, 'teamPetosField2', 'PETOS',  '2ª HORA');
+  } else {
+    field2.classList.add('hidden');
+  }
+  renderOrderedLists();
+  updateSidebarVisibility();
+}
+
+// CAMBIO CLAVE: volver sin borrar equipos
+function goBackToSelection() {
+  document.getElementById('field-screen').classList.add('hidden');
+  document.getElementById('main-screen').classList.remove('hidden');
+  updateUI(); // refresca el banner
+  updateSidebarVisibility();
+}
+
+function openDbEditor() { document.getElementById('main-screen').classList.add('hidden'); document.getElementById('db-editor').classList.remove('hidden'); renderDbList(); updateSidebarVisibility(); }
+function closeDbEditor() { document.getElementById('db-editor').classList.add('hidden'); document.getElementById('main-screen').classList.remove('hidden'); renderPlayers(); updateSidebarVisibility(); }
+
+function renderDbList() {
+  const container = document.getElementById('db-list');
+  container.innerHTML = '';
+  db.forEach((p, i) => {
+    const rend = p.rendimiento ?? p.points ?? 5;
+    const ctrl = p.control ?? 'medio';
+    const ctrlLabel = ctrl.charAt(0).toUpperCase() + ctrl.slice(1);
+    container.innerHTML += `
+      <div class="db-item">
+        <div class="db-row">
+          <span>${p.name} <small style="color:#666;">(Rend: <b>${rend}</b> | Ctrl: <b>${ctrlLabel}</b>)</small>${p.kid ? ' 👦' : ''}</span>
+          <div>
+            <button class="btn" style="background:#ffa000; padding:5px 10px" onclick="showEditSubmenu(${i})">✏️</button>
+            <button class="btn btn-reset" style="padding:5px 10px" onclick="deletePlayer(${i})">🗑️</button>
+          </div>
+        </div>
+        <div id="edit-area-${i}" class="hidden" style="background:#f9f9f9; padding:10px; margin-top:10px; border-radius:8px;">
+          <input type="text" id="edit-name-${i}" value="${p.name}" style="width:90%; padding:8px;"><br><br>
+          <div style="display:flex; gap:5px;"><select id="ep1-${i}"></select><select id="ep2-${i}"></select><select id="ep3-${i}"></select></div><br>
+          <div style="display:flex; gap:8px; margin-bottom:10px;">
+            <div style="flex:1;">
+              <label style="font-size:0.75em; font-weight:bold; color:#555;">Rendimiento (1-9)</label>
+              <input type="number" id="edit-rend-${i}" value="${rend}" min="1" max="9" style="width:100%; padding:8px; box-sizing:border-box;">
+            </div>
+            <div style="flex:1;">
+              <label style="font-size:0.75em; font-weight:bold; color:#555;">Control</label>
+              <select id="edit-ctrl-${i}" style="width:100%; padding:8px; box-sizing:border-box; background:white;">
+                <option value="bajo" ${ctrl === 'bajo' ? 'selected' : ''}>Bajo</option>
+                <option value="medio" ${ctrl === 'medio' ? 'selected' : ''}>Medio</option>
+                <option value="alto" ${ctrl === 'alto' ? 'selected' : ''}>Alto</option>
+              </select>
+            </div>
+          </div>
+          <label style="display:flex; align-items:center; gap:8px; font-size:0.9em; cursor:pointer; margin-bottom:10px;">
+            <input type="checkbox" id="edit-kid-${i}" ${p.kid ? 'checked' : ''} style="transform:scale(1.3);"> 👦 Niño
+          </label>
+          <button class="btn" style="background:#4caf50; color:white;" onclick="saveEdit(${i})">OK</button>
+        </div>
+      </div>`;
+  });
+}
+
+function showEditSubmenu(i) {
+  document.getElementById(`edit-area-${i}`).classList.toggle('hidden');
+  let html = '<option value="">---</option>';
+  roles.forEach(pos => html += `<option value="${pos}">${pos}</option>`);
+  [1,2,3].forEach(n => {
+    const s = document.getElementById(`ep${n}-${i}`);
+    s.innerHTML = html;
+    s.value = db[i].pos[n-1] || "";
+  });
+}
+
+function saveEdit(i) {
+  const rend = parseInt(document.getElementById(`edit-rend-${i}`).value);
+  if (isNaN(rend) || rend < 1 || rend > 9) return alert("El rendimiento debe ser un número del 1 al 9");
+  db[i].name = document.getElementById(`edit-name-${i}`).value.trim();
+  db[i].rendimiento = rend;
+  db[i].control = document.getElementById(`edit-ctrl-${i}`).value;
+  db[i].points = rend;
+  db[i].pos = [document.getElementById(`ep1-${i}`).value, document.getElementById(`ep2-${i}`).value, document.getElementById(`ep3-${i}`).value];
+  db[i].kid = document.getElementById(`edit-kid-${i}`).checked;
+  localStorage.setItem('players', JSON.stringify(db));
+  renderDbList();
+}
+
+function deletePlayer(i) {
+  if(confirm("¿Borrar?")) {
+    const removed = db.splice(i,1)[0];
+    if (removed) {
+      delete slotMap[removed.id];
+      removeFromSelectionOrder(removed.id);
+    }
+    localStorage.setItem('players', JSON.stringify(db));
+    renderDbList();
+  }
+}
+function openManualEditor() { document.getElementById('field-screen').classList.add('hidden'); document.getElementById('manual-editor').classList.remove('hidden'); renderManual(); updateSidebarVisibility(); }
+function renderManual() {
+  const draw = (team, id, side) => {
+    const el = document.getElementById(id); el.innerHTML = '';
+    team.forEach((p, idx) => el.innerHTML += `<div style="padding:5px; border-bottom:1px solid #eee; display:flex; justify-content:space-between; align-items:center;"><span>${p.name}</span> <button class="btn" style="padding:3px 8px; font-size:0.8em;" onclick="swap('${side}',${idx})">⇄</button></div>`);
+  };
+  draw(teamWhite, 'editWhite', 'w'); draw(teamPetos, 'editPetos', 'p');
+  const sec2 = document.getElementById('manualEdit2');
+  const has2 = teamWhite2.length > 0 || teamPetos2.length > 0;
+  if (sec2) {
+    if (has2) {
+      sec2.classList.remove('hidden');
+      draw(teamWhite2, 'editWhite2', 'w2');
+      draw(teamPetos2, 'editPetos2', 'p2');
+    } else {
+      sec2.classList.add('hidden');
+    }
+  }
+}
+function swap(side, i) {
+  if (side === 'w') teamPetos.push(teamWhite.splice(i,1)[0]);
+  else if (side === 'p') teamWhite.push(teamPetos.splice(i,1)[0]);
+  else if (side === 'w2') teamPetos2.push(teamWhite2.splice(i,1)[0]);
+  else if (side === 'p2') teamWhite2.push(teamPetos2.splice(i,1)[0]);
+  renderManual();
+}
+function saveManualEdit() { document.getElementById('manual-editor').classList.add('hidden'); showField(); }
+function resetTeams() { if(confirm("¿Borrar selección y equipos?")) { teamWhite=[]; teamPetos=[]; teamWhite2=[]; teamPetos2=[]; slotMap={}; selectionOrder={1:[],2:[],3:[]}; loadedHistoryLists=null; location.reload(); } }
+
+attachOrderDrag('order-list-sidebar-content');
+attachOrderDrag('order-list-mobile-content');
+renderPlayers();
+updateSidebarVisibility();
+</script>
+</body>
+</html>
